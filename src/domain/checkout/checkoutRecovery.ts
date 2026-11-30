@@ -91,3 +91,25 @@ export function clearCheckoutRecoveryForOrder(organizationId: string, memberId: 
       .filter(key => readCheckoutRecovery(key)?.orderNo === orderNo).forEach(key => clearCheckoutRecovery(key))
   } catch { /* Optional local cleanup must not alter a confirmed payment. */ }
 }
+
+/** Clear only the server-confirmed expired order, including a lost create/prepare response. */
+export function clearExpiredCheckoutRecovery(organizationId: string, memberId: string,
+  expired: Extract<import('@/api/ordersPayments').CheckoutStatus, { expired: true }>): void {
+  try {
+    const scope = `${prefix}${organizationId}:${memberId}:`
+    Array.from({ length: sessionStorage.length }, (_, index) => sessionStorage.key(index))
+      .filter((key): key is string => Boolean(key?.startsWith(scope)))
+      .forEach(key => {
+        try {
+          const raw = sessionStorage.getItem(key)
+          if (!raw) return
+          const parsed = recordSchema.safeParse(JSON.parse(raw))
+          const record = parsed.success ? parsed.data : null
+          if (record && (record.orderNo === expired.orderNo || (expired.creationKey
+            && record.request.creationKey === expired.creationKey && record.request.source === expired.source))) {
+            clearCheckoutRecovery(key)
+          }
+        } catch { /* An unrelated malformed record must not prevent this order's cleanup. */ }
+      })
+  } catch { /* Storage denial must not relax payment-state protection. */ }
+}

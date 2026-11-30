@@ -75,6 +75,7 @@ export function createHttpCheckoutRepository(api: ReturnType<typeof createCartAp
       return preparePayment({ ...input, orderNo: created.orderNo, finalAmount: created.finalAmount })
     },
     payment: orders.payment,
+    checkoutStatus: orders.checkoutStatus,
     cancelCheckout: orders.cancelCheckout,
     preparePayment,
     resume: orders.resume,

@@ -29,6 +29,8 @@ import { CheckoutCancellation } from './-components/checkout/CheckoutCancellatio
 import { checkoutCreationBody } from '@/domain/checkout/httpCheckoutRepository'
 import { checkoutReturnTo } from '@/domain/checkout/checkoutReturnTo'
 import { useCheckoutRecovery } from './-components/checkout/hooks/useCheckoutRecovery'
+import { useCheckoutExpiration } from './-components/checkout/hooks/useCheckoutExpiration'
+import { CheckoutExpiredDialog } from './-components/checkout/CheckoutExpiredDialog'
 import { checkoutPaymentInput, checkoutPaymentMethodsUnavailable, verifyCheckoutPaymentMode, type GlobalCardPayment } from '@/domain/checkout/checkoutDraft'
 
 type CheckoutAttempt = { input: CheckoutSubmission; quote: CheckoutQuote; benefits: OrderBenefitQuote;
@@ -52,12 +54,16 @@ function CheckoutContent({ ids, returnTo }: { ids: readonly string[]; returnTo: 
   const [paymentNotice, setPaymentNotice] = useState<string | null>(null)
   const [attempt, setAttempt] = useState<CheckoutAttempt | null>(null)
   const recovering = !attempt && Boolean(recovery.record)
+  const expiration = useCheckoutExpiration(recovery.record ? {
+    creationKey: recovery.record.request.creationKey, source: recovery.record.request.source,
+  } : null)
   const recoveredDisplay = recovering && recovery.record?.display?.source === 'cart' ? recovery.record.display : null
   const [cancellationStarted, setCancellationStarted] = useState(false)
   const attemptRef = useRef<CheckoutAttempt | null>(null)
   const submitting = useRef(false)
   const windowAbort = useRef<AbortController | null>(null)
   useEffect(() => () => windowAbort.current?.abort(), [])
+  useEffect(() => { if (expiration.expired) windowAbort.current?.abort() }, [expiration.expired])
   const result = useCheckoutQuote(ids, !attempt && !recoveredDisplay)
   const benefits = useQuery({ queryKey: ['checkout', 'benefits', ids, couponId, Number(points)],
     queryFn: ({ signal }) => checkout.benefitQuote!(ids, couponId, Number(points), signal),
@@ -172,7 +178,7 @@ function CheckoutContent({ ids, returnTo }: { ids: readonly string[]; returnTo: 
     }
   } })
   async function submitOrder() {
-    if (submitting.current || cancellationStarted || paymentClosed || (!attemptRef.current && recovery.record)) return
+    if (expiration.expired || submitting.current || cancellationStarted || paymentClosed || (!attemptRef.current && recovery.record)) return
     setPaymentAvailabilityError(null)
     setPaymentNotice(null)
     let current = attemptRef.current
@@ -254,6 +260,7 @@ function CheckoutContent({ ids, returnTo }: { ids: readonly string[]; returnTo: 
               }}/>} /></div> : null}
       {contentStatus && !recovering && <CheckoutCancellation disabled={false} returnTo={returnTo} request={() => null} onLock={() => setCancellationStarted(true)}/>}
     </div>
+    <CheckoutExpiredDialog {...expiration} />
   </AppShell>
 }
 export function CheckoutPage() {

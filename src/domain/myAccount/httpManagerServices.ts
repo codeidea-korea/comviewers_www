@@ -27,6 +27,8 @@ async function readCatalog(api: CManagersApi, query: import('./managerServices')
 }
 
 export function createManagerReader(api: CManagersApi, _rcpcApi: MyRcpcReadServices) {
+  // Preserve the factory contract; the paged catalog supplies all workspace data.
+  void _rcpcApi
   return (signal?: AbortSignal) => readCatalog(api, { page: 0, size: 10 }, signal)
 }
 
