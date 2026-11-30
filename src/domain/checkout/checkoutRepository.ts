@@ -23,6 +23,7 @@ export interface CheckoutSubmission { cartItemIds: readonly string[]; contact: {
 export type CheckoutStartResult = import('@/api/ordersPayments').PreparedPayment
 export type CheckoutPaymentPreparation = Pick<CheckoutSubmission, 'payment' | 'cashReceiptType' | 'cashReceiptIdentifier' | 'idempotencyKey'> & { orderNo: string; finalAmount: number }
 export interface CheckoutRepository {
+  checkoutStatus?(input: import('@/api/ordersPayments').CheckoutStatusInput, signal?: AbortSignal): Promise<import('@/api/ordersPayments').CheckoutStatus>
   quote(cartItemIds: readonly string[], signal?: AbortSignal, knownCartItems?: readonly CartItem[]): Promise<CheckoutQuote>
   start?(input: CheckoutSubmission): Promise<CheckoutStartResult>
   cancelCheckout?(input: import('@/api/ordersPayments').CheckoutCancellationRequest): Promise<import('@/api/ordersPayments').CheckoutCancellation>

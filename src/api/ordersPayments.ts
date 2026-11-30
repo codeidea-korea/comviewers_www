@@ -61,9 +61,24 @@ const checkoutCancellation = z.object({
 export type CheckoutCancellation = z.infer<typeof checkoutCancellation>
 export interface CheckoutCancellationRequest { creationKey: string; source: 'cart' | 'extension'; originalRequest: unknown }
 
+const checkoutStatusInput = z.union([
+  z.object({ creationKey: z.uuidv4(), source: z.enum(['cart', 'extension']) }).strict(),
+  z.object({ providerOrderId: z.string().regex(/^[A-Za-z0-9_-]{6,64}$/) }).strict(),
+  z.object({ orderNo: z.string().min(1).max(100) }).strict(),
+])
+export type CheckoutStatusInput = z.infer<typeof checkoutStatusInput>
+const checkoutStatus = z.discriminatedUnion('expired', [
+  z.object({ expired: z.literal(true), orderNo: z.string().min(1), creationKey: z.uuidv4().nullable(),
+    source: z.enum(['cart', 'extension']).nullable(), destination: z.enum(['cart', 'storage', 'rcpc']) }),
+  z.object({ expired: z.literal(false) }),
+])
+export type CheckoutStatus = z.infer<typeof checkoutStatus>
+
 export function createOrdersPaymentsApi(client: ApiClient, organizationId: string) {
   const scoped = { authenticated: true, customerOrganizationId: organizationId } as const
   return {
+    checkoutStatus: (input: CheckoutStatusInput, signal?: AbortSignal) => client.request('/api/v1/orders/checkout-status', checkoutStatus,
+      { ...scoped, query: checkoutStatusInput.parse(input), signal }),
     cancelCheckout: (body: CheckoutCancellationRequest) => client.request('/api/v1/orders/checkout-cancellation', checkoutCancellation,
       { ...scoped, method: 'POST', body: { ...body, creationKey: z.uuidv4().parse(body.creationKey) } }),
     directEasyPayMethods: (signal?: AbortSignal) => client.request('/api/v1/payments/direct-easy-pay-methods', directEasyPayMethods, { ...scoped, signal }),

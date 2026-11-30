@@ -27,6 +27,8 @@ import { isPaymentWindowCancelled, openTossPaymentWindow, paymentFailureDiagnost
 import { CheckoutCancellation } from './CheckoutCancellation'
 import { checkoutReturnTo } from '@/domain/checkout/checkoutReturnTo'
 import { useCheckoutRecovery } from './hooks/useCheckoutRecovery'
+import { useCheckoutExpiration } from './hooks/useCheckoutExpiration'
+import { CheckoutExpiredDialog } from './CheckoutExpiredDialog'
 import { checkoutPaymentInput, checkoutPaymentMethodsUnavailable, verifyCheckoutPaymentMode, type GlobalCardPayment } from '@/domain/checkout/checkoutDraft'
 
 type CreatedOrder = { orderNo: string; finalAmount: number }
@@ -63,6 +65,10 @@ export function CheckoutExtensionContent({ state }: { state: ExtensionCheckoutSt
   const returnTo = checkoutReturnTo(state.returnTo, fromStorage ? '/mypage/storage' : '/mypage/rcpc')
   const recovery = useCheckoutRecovery(`extension:${JSON.stringify(state.selection)}`, returnTo)
   const recovering = !attempt && Boolean(recovery.record)
+  const expiration = useCheckoutExpiration(recovery.record ? {
+    creationKey: recovery.record.request.creationKey, source: recovery.record.request.source,
+  } : null)
+  useEffect(() => { if (expiration.expired) windowAbort.current?.abort() }, [expiration.expired])
   const recoveredDisplay = recovering && recovery.record?.display?.source === 'extension' ? recovery.record.display : null
   const selection = { ...state.selection, rentalIds: [...state.selection.rentalIds],
     cartItemIds: state.selection.cartItemIds ? [...state.selection.cartItemIds] : undefined,
@@ -187,6 +193,7 @@ export function CheckoutExtensionContent({ state }: { state: ExtensionCheckoutSt
     }
   } })
   async function submitOrder() {
+    if (expiration.expired) return
     if (submitting.current || cancellationStarted || paymentClosed || (!attemptRef.current && recovery.record)) return
     setAvailabilityError(null)
     setPaymentNotice(null)
@@ -275,5 +282,6 @@ export function CheckoutExtensionContent({ state }: { state: ExtensionCheckoutSt
         }}/>} /></div> : null}
       {contentStatus && !recovering && <CheckoutCancellation disabled={false} returnTo={returnTo} request={() => null} onLock={() => setCancellationStarted(true)}/>}
     </div>
+    <CheckoutExpiredDialog {...expiration} />
   </AppShell>
 }
