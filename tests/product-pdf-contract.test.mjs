@@ -1,3 +1,6 @@
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { withSourceModules } from './helpers/withSourceModules.mjs'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
@@ -69,3 +72,18 @@ test('[source contract] U22/U23 완료 화면은 PDF 밖 장식과 결제 결과
   assert.match(styles, /\.complete-page--api \.commerce-page \{[^}]*height: auto;[^}]*\}/)
   assert.doesNotMatch(styles, /\.complete-page--api \.commerce-page \{[^}]*min-height:/)
 })
+
+
+test('monthly price presets render both slider bounds from the selected amounts', async () => withSourceModules(async load => {
+  const { ProductFilter } = await load('/src/routes/commerce/-components/ProductFiltersView.tsx')
+  for (const [amounts, expected] of [
+    [['30000', '70000'], [0, 34.285714285714285]],
+    [['80000', '150000'], [42.85714285714286, 65]],
+    [['160000', '500000'], [66, 100]],
+    [[], [0, 100]],
+  ]) {
+    const html = renderToStaticMarkup(createElement(ProductFilter, { detailSelections: { 'monthly-fee': amounts } }))
+    const actual = [Number(html.match(/--range-min-percent:([0-9.]+)%/)?.[1]), Number(html.match(/--range-max-percent:([0-9.]+)%/)?.[1])]
+    actual.forEach((value, index) => assert(Math.abs(value - expected[index]) < 1e-9, `${amounts}: ${actual} differs from ${expected}`))
+  }
+}))

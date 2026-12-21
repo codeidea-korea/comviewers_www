@@ -59,6 +59,6 @@ test('[source contract] 입점 신청 화면은 U58 PDF 문구를 유지하고 �
   )
   assert.match(
     hook,
-    /입점 신청이 접수되었습니다\. 제출하신 정보를 검토한 후 담당자 연락처로 결과를 안내해 드리겠습니다\./,
+    /completeMessage: '입점 신청이 접수되었습니다\.',[\s\S]*completeDescription: '제출하신 정보를 검토한 후 담당자 연락처로 결과를 안내해 드리겠습니다\.'/,
   )
 })
