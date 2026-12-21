@@ -40,7 +40,7 @@ def verify_login_form(browser):
             reply(route, code="A001", status=401)
         elif path == "/backend/api/auth/login" and route.request.method == "POST":
             submitted.append(route.request.post_data_json)
-            reply(route, code="A001", status=401)
+            reply(route, code="A004", status=401)
         else:
             block_unexpected(route)
 

@@ -1,0 +1,30 @@
+.email-change-notice { color: #111; text-align: center; }
+.email-change-notice__icon { align-items: center; color: #1769e8; display: flex; height: 72px; justify-content: center; margin: 0 auto 24px; width: 72px; }
+.email-change-notice__icon svg { height: 56px; width: 56px; }
+.email-change-notice__icon.is-completed { background: #e8f5e4; border-radius: 50%; color: #319c26; }
+.email-change-notice :is(h1, h2) { font-size: 26px; font-weight: 700; letter-spacing: -.04em; line-height: 1.4; margin: 0 0 16px; overflow-wrap: anywhere; }
+.email-change-notice__description { font-size: 16px; line-height: 1.7; margin: 0; word-break: keep-all; overflow-wrap: anywhere; }
+.email-change-notice__address { background: #f4f5f7; border-radius: 10px; margin: 28px 0 22px; padding: 18px 20px; text-align: left; }
+.email-change-notice__address span { color: #555; display: block; font-size: 14px; margin-bottom: 6px; }
+.email-change-notice__address strong { display: block; font-size: 20px; font-weight: 700; line-height: 1.4; overflow-wrap: anywhere; }
+.email-change-notice__status { align-items: center; color: #1769e8; display: flex; font-size: 15px; font-weight: 600; gap: 8px; margin: 0 0 16px; text-align: left; }
+.email-change-notice__status span { background: currentColor; border-radius: 50%; flex: 0 0 8px; height: 8px; }
+.email-change-notice__hint { color: #666; font-size: 14px; line-height: 1.7; margin: 0; word-break: keep-all; overflow-wrap: anywhere; }
+.email-change-dialog { background: #fff; border-radius: 16px; box-shadow: 0 8px 32px #00000014; max-height: calc(100dvh - 32px); max-width: calc(100vw - 32px); overflow-y: auto; padding: 48px 32px 28px; position: relative; width: 480px; }
+.email-change-dialog__close { align-items: center; background: transparent; border: 0; color: #111; cursor: pointer; display: flex; height: 40px; justify-content: center; position: absolute; right: 10px; top: 10px; width: 40px; }
+.email-change-dialog__close svg { height: 22px; width: 22px; }
+.email-change-dialog > .button { margin-top: 30px; width: 100%; }
+.email-change-page { padding: 48px 16px; }
+.email-change-page .email-change-page__panel { border: 1px solid #e6e8ec; border-radius: 16px; max-width: 100%; padding: 32px 36px; width: 520px; }
+.email-change-page__brand { border-bottom: 1px solid #e6e8ec; color: #111; font-size: 22px; font-weight: 700; margin-bottom: 36px; padding-bottom: 22px; }
+.email-change-page__brand span { color: #777; font-size: 14px; font-weight: 400; margin-left: 16px; }
+.email-change-page__panel > h1 { font-size: 26px; line-height: 1.4; margin-bottom: 20px; }
+.email-change-page__panel > .button { margin-top: 32px; width: 100%; }
+.email-change-page__panel > p[role="alert"] { color: #b42318; line-height: 1.7; margin: 20px 0; overflow-wrap: anywhere; }
+.email-change-page__footer { border-top: 1px solid #e6e8ec; color: #888; font-size: 12px; margin-top: 36px; padding-top: 24px; text-align: center; }
+@media (max-width: 540px) {
+  .email-change-dialog { padding: 48px 22px 24px; }
+  .email-change-notice :is(h1, h2) { font-size: 23px; }
+  .email-change-notice__address strong { font-size: 18px; }
+  .email-change-page .email-change-page__panel { padding: 28px 22px; }
+}

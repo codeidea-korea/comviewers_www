@@ -2,7 +2,7 @@ import { z } from 'zod'
 import type { AuthAdapter, AuthResult, SocialSignupInput } from '@/app/session/AuthProvider'
 import { loginCredentialsSchema } from '@/domain/auth/loginCredentials'
 import { isManagerOrganizationCode } from '@/domain/auth/managerOrganizationCode'
-import { ApiClientError, createApiClient } from './httpClient'
+import { ApiClientError, createApiClient, retryAfterHeader } from './httpClient'
 import { createCustomerSessionLoader } from './customerSession'
 
 const idSchema = z.union([z.string(), z.number().int().positive().safe()]).transform(String)
@@ -53,10 +53,11 @@ export function createAuthAdapter(baseUrl: string): AuthAdapter {
     try { response = await fetch(`${prefix}${path}`, { method, credentials: 'include', cache: 'no-store', redirect: 'error', headers, body: body === undefined ? undefined : JSON.stringify(body) }) }
     catch { throw new ApiClientError('network') }
     const receivedAt = Date.now()
+    const retryAfter = retryAfterHeader(response)
     let payload: unknown
-    try { payload = await response.json() } catch { throw new ApiClientError('contract', response.status) }
+    try { payload = await response.json() } catch { throw new ApiClientError('contract', response.status, { retryAfter }) }
     const envelope = envelopeSchema.safeParse(payload)
-    const details = envelope.success ? { code: envelope.data.code, message: envelope.data.message } : {}
+    const details = { ...(envelope.success ? { code: envelope.data.code, message: envelope.data.message } : {}), retryAfter }
     if (!response.ok) throw new ApiClientError('http', response.status, details)
     if (!envelope.success) throw new ApiClientError('contract', response.status)
     if (envelope.data.code !== 'S000') throw new ApiClientError('api', response.status, details)

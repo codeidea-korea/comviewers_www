@@ -1,3 +1,4 @@
+import { useAuthenticationError } from '@/app/session/useAuthenticationError'
 import { useUiTranslation } from '@/i18n/uiTranslation'
 import { useEffect, useState, type FormEvent } from 'react'
 import { Outlet, useNavigate, useParams } from 'react-router'
@@ -22,7 +23,7 @@ export function ManagerPortalGate() {
   const [password, setPassword] = useState('')
   const [passwordVisible, setPasswordVisible] = useState(false)
   const [pending, setPending] = useState(false)
-  const [error, setError] = useState('')
+  const { errorMessage: error, reportError, clearError, retrySeconds } = useAuthenticationError('login')
   const [passwordChangedNotice, setPasswordChangedNotice] = useState('')
   const organization = session.status === 'authenticated'
     ? session.organizations.find(item => item.role === 'c_manager' && item.organizationNo?.toLowerCase() === organizationCode.toLowerCase())
@@ -36,14 +37,14 @@ export function ManagerPortalGate() {
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (pending) return
+    if (pending || retrySeconds > 0) return
     setPending(true)
-    setError('')
+    clearError()
     setPasswordChangedNotice('')
     try {
       await auth.managerLogin(organizationCode, loginId, password)
-    } catch {
-      setError("아이디 또는 비밀번호를 확인해 주세요.")
+    } catch (cause) {
+      reportError(cause)
     } finally {
       setPassword('')
       setPending(false)
@@ -75,7 +76,7 @@ export function ManagerPortalGate() {
         {error ? <p role="alert">{uiText(error)}</p> : null}
         {passwordChangedNotice ? <p role="status">{uiText(passwordChangedNotice)}</p> : null}
         {auth.logoutNotice ? <p role="alert">{uiText(auth.logoutNotice)}</p> : null}
-        <div className="manager-portal-login__actions"><button onClick={() => navigate('/', { replace: true })} type="button">{uiText("취소")}</button><button disabled={pending || !loginId.trim() || !password} type="submit">{pending ? uiText("확인 중…") : uiText("로그인")}</button></div>
+        <div className="manager-portal-login__actions"><button onClick={() => navigate('/', { replace: true })} type="button">{uiText("취소")}</button><button disabled={pending || retrySeconds > 0 || !loginId.trim() || !password} type="submit">{pending ? uiText("확인 중…") : uiText("로그인")}{retrySeconds > 0 ? ` (${retrySeconds}s)` : null}</button></div>
       </form>
     </PopupLayer>
   </main>

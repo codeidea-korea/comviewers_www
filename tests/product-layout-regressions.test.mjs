@@ -11,7 +11,7 @@ test('[source contract] 상품 drawer는 overlay에서 본문을 밀지 않고 �
   const mobileStyles = source('src/styles/mobile-products.css')
   const commerceStyles = source('src/styles/commerce.css')
 
-  assert.match(page, /products-body\$\{filterOpen && !filterDrawer/)
+  assert.match(page, /products-body[^\n]*\$\{filterOpen && !filterDrawer \? ' products-body--filter-open' : ''\}/)
   assert.match(page, /products-layout\$\{filterOpen && !filterDrawer/)
   assert.match(page, /<DialogLayer[\s\S]*<ProductFilter[^>]*drawer facets=\{facets\} filterRef=\{filterRef\} mobile=\{mobileViewport\}/)
   assert.match(commerceStyles, /\.product-filter-drawer-layer \.product-filter--drawer \{[\s\S]*?box-sizing: border-box/)

@@ -1,3 +1,4 @@
+import { useAuthenticationError } from '@/app/session/useAuthenticationError'
 import { useAuthTranslation } from '@/routes/auth/authTranslation'
 import { Navigate, useNavigate, useSearchParams } from 'react-router'
 import { useAuthentication } from '../../app/session/AuthProvider'
@@ -36,7 +37,7 @@ export function LoginPage({ redirectAuthenticated = true }: { redirectAuthentica
   const [password, setPassword] = useState('')
   const [autoLogin, setAutoLogin] = useState(false)
   const [rememberId, setRememberId] = useState(Boolean(savedId))
-  const [loginError, setLoginError] = useState('')
+  const { errorMessage: loginError, reportError, clearError, retrySeconds } = useAuthenticationError('login')
   const [socialError, setSocialError] = useState('')
   const requiredCredentials = auth.requiredPasswordChange
   useEffect(() => { clearSocialLink() }, [])
@@ -50,9 +51,9 @@ export function LoginPage({ redirectAuthenticated = true }: { redirectAuthentica
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (pending) return
+    if (pending || retrySeconds > 0) return
     setPending(true)
-    setLoginError('')
+    clearError()
     setSocialError('')
     try {
       const status = await auth.login(loginId, password, autoLogin)
@@ -60,7 +61,7 @@ export function LoginPage({ redirectAuthenticated = true }: { redirectAuthentica
         rememberLoginId(loginId.trim())
         navigate(returnPath, { replace: true })
       }
-    } catch { setLoginError('아이디 또는 비밀번호가 일치하지 않습니다.') }
+    } catch (error) { reportError(error) }
     finally { setPassword(''); setPending(false) }
   }
 
@@ -100,11 +101,11 @@ export function LoginPage({ redirectAuthenticated = true }: { redirectAuthentica
             <Checkbox disabled={pending} checked={autoLogin} name="auto-login" onChange={(event) => setAutoLogin(event.target.checked)}>{authText("자동 로그인 사용")}</Checkbox>
             <Checkbox disabled={pending} checked={rememberId} name="remember-id" onChange={(event) => setRememberId(event.target.checked)}>{authText("아이디 저장")}</Checkbox>
           </div>
-          <Button disabled={pending || !loginId || !password} size="large" type="submit">{authText("로그인")}</Button>
+          <Button disabled={pending || retrySeconds > 0 || !loginId || !password} size="large" type="submit">{authText("로그인")}{retrySeconds > 0 ? ` (${retrySeconds}s)` : null}</Button>
           <AuthLinks />
         </form>
         <SocialLoginButtons onSelect={(provider) => {
-          setLoginError('')
+          clearError()
           setSocialError('')
           try { auth.startSocialLogin(provider) }
           catch (error) { setSocialError(error instanceof Error ? error.message : '현재 소셜 로그인을 이용할 수 없습니다.') }

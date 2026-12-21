@@ -159,7 +159,7 @@ function parseEnvelope(text: string) {
   return result.success ? result.data : undefined
 }
 
-function retryAfterHeader(response: Response): string | undefined {
+export function retryAfterHeader(response: Response): string | undefined {
   const value = response.headers.get('Retry-After')?.trim()
   if (!value) return undefined
   if (/^\d{1,20}$/.test(value)) return value

@@ -3,6 +3,7 @@ import { z } from 'zod'
 const channelName = 'comviewers.email-verification'
 const resultSchema = z.object({ requestId: z.string().min(1), verificationProof: z.string().min(1).max(200), expiresAt: z.string() })
 const receivedSchema = z.object({ type: z.literal('received'), requestId: z.string().min(1) })
+const emailChangeCompletedSchema = z.object({ type: z.literal('email-change-completed'), requestId: z.string().uuid() })
 const signupCompletedSchema = z.object({ type: z.literal('signup-completed'), requestId: z.string().min(1), signupBonusPoints: z.number().int().nonnegative().optional() })
 const signupStateSchema = z.enum(['processing', 'waiting', 'retry', 'restart', 'check-login'])
 const signupProgressSchema = z.object({ type: z.literal('signup-progress'), requestId: z.string().min(1).max(200), state: signupStateSchema, retryAt: z.number().finite().nonnegative().optional() })
@@ -11,6 +12,24 @@ const signupRetryReceivedSchema = signupRetrySchema.extend({ type: z.literal('si
 export type EmailVerificationResult = z.infer<typeof resultSchema>
 export type SignupRegistrationState = z.infer<typeof signupStateSchema>
 export type SignupRegistrationProgress = Omit<z.infer<typeof signupProgressSchema>, 'type'>
+
+// Completion notifications contain no email address or reusable verification credential.
+export function deliverEmailChangeCompletion(requestId: string) {
+  if (typeof BroadcastChannel === 'undefined') return
+  const channel = new BroadcastChannel(channelName)
+  channel.postMessage({ type: 'email-change-completed', requestId })
+  channel.close()
+}
+
+export function listenForEmailChangeCompletion(requestId: string, receive: () => void) {
+  if (!requestId || typeof BroadcastChannel === 'undefined') return () => {}
+  const channel = new BroadcastChannel(channelName)
+  channel.onmessage = (event: MessageEvent<unknown>) => {
+    const parsed = emailChangeCompletedSchema.safeParse(event.data)
+    if (parsed.success && parsed.data.requestId === requestId) receive()
+  }
+  return () => channel.close()
+}
 
 export function listenForEmailVerification(requestId: string, receive: (result: EmailVerificationResult) => void) {
   if (!requestId || typeof BroadcastChannel === 'undefined') return () => {}

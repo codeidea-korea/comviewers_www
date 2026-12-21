@@ -57,7 +57,7 @@ test('QA ADM-0313 customer: partial refund preserves active sibling purchase con
   } finally { client.clear() }
 }))
 
-test('[browser] QA 20261014 customer inquiry, email error mapping, PNG bytes and coupon return refresh', { timeout: 150_000 }, async () => {
+async function runQaBrowser(scenario = 'all') {
   const previous = process.env.VITE_API_BASE_URL
   process.env.VITE_API_BASE_URL = '/backend'
   const server = await createServer({ root, logLevel: 'error', optimizeDeps: { entries: [] }, server: { host: '127.0.0.1', port: 0, strictPort: false, hmr: false }, plugins: [{
@@ -76,7 +76,7 @@ test('[browser] QA 20261014 customer inquiry, email error mapping, PNG bytes and
     let python = candidate
     try { accessSync(candidate, constants.X_OK) } catch { python = 'python' }
     await new Promise((resolve, reject) => {
-      const child = spawn(python, [path.join(root, 'tests/helpers/qa_customer_browser.py'), `http://127.0.0.1:${address.port}`], { cwd: root, env: { ...process.env, PYTHONIOENCODING: 'utf-8' }, windowsHide: true })
+      const child = spawn(python, [path.join(root, 'tests/helpers/qa_customer_browser.py'), `http://127.0.0.1:${address.port}`, scenario], { cwd: root, env: { ...process.env, PYTHONIOENCODING: 'utf-8' }, windowsHide: true })
       let output = ''
       child.stdout.on('data', data => { output += data })
       child.stderr.on('data', data => { output += data })
@@ -88,4 +88,7 @@ test('[browser] QA 20261014 customer inquiry, email error mapping, PNG bytes and
     if (previous === undefined) delete process.env.VITE_API_BASE_URL
     else process.env.VITE_API_BASE_URL = previous
   }
-})
+}
+
+test('[browser] password confirmation preserves actual errors, retry wait and submitted credentials', { timeout: 90_000 }, () => runQaBrowser('password-confirm'))
+test('[browser] QA 20261014 customer inquiry, email error mapping, PNG bytes and coupon return refresh', { timeout: 150_000 }, () => runQaBrowser())

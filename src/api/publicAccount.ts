@@ -17,7 +17,11 @@ const signupTerm = z.object({
   effectiveFrom: dateTime,
 })
 const verificationRequest = z.object({ requestId: z.string().min(1), expiresAt: dateTime, signupSessionSecret: z.string().regex(/^[A-Za-z0-9_-]{43}$/).optional().nullable() })
-const verificationConfirmation = z.object({ verificationProof: z.string().min(1).optional().nullable(), expiresAt: dateTime, requestId: z.string().optional().nullable() })
+const verificationConfirmation = z.object({
+  verificationProof: z.string().min(1).optional().nullable(), expiresAt: dateTime,
+  requestId: z.string().optional().nullable(), purpose: z.enum(['signup', 'change_email']).optional(),
+  email: z.email().max(100).nullish(),
+}).refine(value => value.purpose !== 'change_email' || Boolean(value.email && value.requestId && !value.verificationProof))
 const verificationStatus = z.object({ status: z.enum(['pending', 'verified', 'completed', 'expired', 'invalid']), expiresAt: dateTime.nullish().transform(value => value ?? null) })
 export type EmailVerificationStatus = z.infer<typeof verificationStatus>
 export type EmailVerificationStatusCredentials = { requestId: string; signupSessionSecret: string } | { token: string }

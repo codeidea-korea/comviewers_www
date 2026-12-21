@@ -30,7 +30,7 @@ def choose_type(page, label='기타 문의'):
 
 
 def send(page):
-    page.get_by_label('문의 메시지').fill('QA synthetic inquiry; never persisted')
+    page.get_by_label('새 메시지').fill('QA synthetic inquiry; never persisted')
     page.get_by_role('button', name='문의 접수', exact=True).click()
     expect(page.get_by_role('alert')).to_have_text('QA synthetic response: no persistent write')
 
@@ -212,6 +212,44 @@ def verify_png_refresh(page):
     print('PASS TC-USR-0650: actual attachment anchor -> mock original PNG bytes/MIME filename; coupon read remount refresh')
 
 
+def verify_password_confirmation(page):
+    page.goto(f'{BASE}/__qa_customer__?mode=password-confirm', wait_until='domcontentloaded')
+    password = page.locator('input[autocomplete="current-password"]')
+    password.fill('Original123!')
+    confirm = page.get_by_role('button', name='확인', exact=True)
+    # Same event turn double-clicks exercise the synchronous lock, not just disabled rendering.
+    confirm.evaluate('(button) => { button.click(); button.click(); }')
+    page.wait_for_function('window.qa.passwordAttempts?.length === 1')
+    expect(password).to_be_disabled()
+    expect(page.get_by_role('button', name='확인 중…', exact=True)).to_be_disabled()
+    page.evaluate("window.qa.finishPassword({status: 401, code: 'A004'})")
+    expect(page.locator('.text-field__message')).to_have_text('* 비밀번호가 일치하지 않습니다.')
+    expect(password).to_be_enabled()
+    confirm.click()
+    page.wait_for_function('window.qa.passwordAttempts.length === 2')
+    page.evaluate("window.qa.finishPassword({status: 429, code: 'A007', retryAfter: '3'})")
+    expect(page.locator('.text-field__message')).to_have_text('* 요청 횟수를 초과했습니다. 잠시 후 다시 시도해 주세요.')
+    retry = page.get_by_role('button', name='확인 (3s)', exact=True)
+    expect(retry).to_be_disabled()
+    password.fill('Changed123!')
+    expect(retry).to_be_disabled()
+    page.wait_for_timeout(1100)
+    assert len(page.evaluate('window.qa.passwordAttempts')) == 2, 'cooldown must not replay credentials'
+    expect(page.get_by_role('button', name='확인', exact=True)).to_be_enabled(timeout=5000)
+    assert len(page.evaluate('window.qa.passwordAttempts')) == 2, 'cooldown completion must not submit'
+    page.get_by_role('button', name='확인', exact=True).click()
+    page.wait_for_function('window.qa.passwordAttempts.length === 3')
+    page.evaluate('window.qa.finishPassword(null)')
+    expect(page.locator('.profile-form')).to_be_visible()
+    page.locator('input[autocomplete="new-password"]').nth(0).fill('Nextpass123!')
+    page.locator('input[autocomplete="new-password"]').nth(1).fill('Nextpass123!')
+    page.locator('.profile-form').evaluate('(form) => form.requestSubmit()')
+    page.wait_for_function('window.qa.changedPassword !== undefined')
+    assert page.evaluate('window.qa.changedPassword.currentPassword') == 'Changed123!'
+    assert page.evaluate('window.qa.passwordAttempts') == ['Original123!', 'Original123!', 'Changed123!']
+    print('PASS password confirmation: duplicate guard, pending input lock, A004/429, countdown survives edits, no automatic replay, submitted password carried to change')
+
+
 with sync_playwright() as playwright:
     browser = playwright.chromium.launch(headless=True)
     context = browser.new_context(accept_downloads=True)
@@ -220,6 +258,12 @@ with sync_playwright() as playwright:
     errors = []
     page.on('pageerror', lambda error: errors.append(str(error)))
     page.route('**/*', lambda route: route.continue_() if route.request.url.startswith(BASE + '/') else route.abort())
+    if len(sys.argv) > 2 and sys.argv[2] == 'password-confirm':
+        verify_password_confirmation(page)
+        assert errors == [], errors
+        context.close()
+        browser.close()
+        sys.exit(0)
     verify_selection(page)
     verify_rooms(page)
     verify_business_rooms(page)

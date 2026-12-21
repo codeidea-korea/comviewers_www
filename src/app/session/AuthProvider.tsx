@@ -138,15 +138,13 @@ export function AuthProvider({ children, adapter }: { children: ReactNode; adapt
     async login(username, password, autoLogin = false) {
       if (restoring) throw new Error('로그인 상태를 확인하고 있습니다. 잠시 후 다시 시도해 주세요.')
       const credentials = loginCredentialsSchema.safeParse({ username, password, autoLogin })
-      if (!credentials.success) throw new Error('아이디 또는 비밀번호가 일치하지 않습니다.')
+      if (!credentials.success) throw new ApiClientError('request', 400)
       if (!adapter) throw new Error('현재 로그인할 수 없습니다. 잠시 후 다시 시도해 주세요.')
       setLogoutNotice('')
       requiredPasswordCredentials.current = null
       setRequiredPasswordChange(null)
       const expectedRevision = store.getSnapshot().revision
-      let result: Awaited<ReturnType<AuthAdapter['login']>>
-      try { result = await adapter.login(credentials.data) }
-      catch { throw new Error('아이디 또는 비밀번호가 일치하지 않습니다.') }
+      const result = await adapter.login(credentials.data)
       store.establishFromVerifiedResponse(result.response, { expectedRevision, receivedAt: result.receivedAt, organizationIds: result.organizationIds, organizations: result.organizations })
       notifyAttendancePoints(result.response, expectedRevision)
       const session = store.getSnapshot()
@@ -194,14 +192,13 @@ export function AuthProvider({ children, adapter }: { children: ReactNode; adapt
     async managerLogin(organizationCode, username, password) {
       if (restoring) throw new Error('로그인 상태를 확인하고 있습니다. 잠시 후 다시 시도해 주세요.')
       const credentials = loginCredentialsSchema.safeParse({ username, password, autoLogin: false })
-      if (!credentials.success || !adapter?.managerLogin) throw new Error('아이디 또는 비밀번호를 확인해 주세요.')
+      if (!credentials.success) throw new ApiClientError('request', 400)
+      if (!adapter?.managerLogin) throw new ApiClientError('configuration')
       setLogoutNotice('')
       requiredPasswordCredentials.current = null
       setRequiredPasswordChange(null)
       const expectedRevision = store.getSnapshot().revision
-      let result: AuthResult
-      try { result = await adapter.managerLogin(organizationCode, credentials.data) }
-      catch { throw new Error('아이디 또는 비밀번호를 확인해 주세요.') }
+      const result = await adapter.managerLogin(organizationCode, credentials.data)
       store.establishFromVerifiedResponse(result.response, { expectedRevision, receivedAt: result.receivedAt, organizationIds: result.organizationIds, organizations: result.organizations })
       const established = store.getSnapshot()
       if (established.status === 'password-change-required' && established.role === 'USER') {

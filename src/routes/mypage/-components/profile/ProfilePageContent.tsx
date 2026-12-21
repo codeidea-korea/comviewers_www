@@ -1,5 +1,6 @@
+import { useAuthenticationError } from '@/app/session/useAuthenticationError'
 import { translateUiText as uiText, useUiTranslation } from '@/i18n/uiTranslation'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { useLocation, useNavigate } from 'react-router'
 import type { createCustomerProfileMutations } from '@/api/customerProfileMutations'
@@ -51,8 +52,10 @@ function ProfilePasswordGate({ mutations, onConfirmed }: { mutations: ProfileMut
   useUiTranslation()
   const navigate = useNavigate()
   const [password, setPassword] = useState('')
-  const confirm = useMutation({ mutationFn: mutations.confirmPassword, onSuccess: () => onConfirmed(password) })
-  return <Modal className={`modal--password-confirm${confirm.isError ? ' is-filled' : ''}`} isOpen title={uiText("비밀번호 확인")} closeLabel={uiText("닫기")} confirmLabel={confirm.isPending ? uiText('확인 중…') : uiText('확인')} confirmDisabled={!password || confirm.isPending} onClose={() => { if (!confirm.isPending) void navigate('/mypage') }} onConfirm={() => { if (password && !confirm.isPending) confirm.mutate(password) }}><div className="popup-form"><p>{uiText("회원님의 정보를 안전하게 보호하기 위해 비밀번호를 한번 더 확인합니다.")}</p><TextField autoComplete="current-password" error={confirm.isError ? uiText('비밀번호가 일치하지 않습니다.') : ''} label={uiText("비밀번호 확인")} maxLength={100} onChange={event => { setPassword(event.target.value); confirm.reset() }} type="password" value={password}/></div></Modal>
+  const confirming = useRef(false)
+  const { errorMessage, reportError, clearError, retrySeconds } = useAuthenticationError('password-confirm')
+  const confirm = useMutation({ mutationFn: mutations.confirmPassword, onSuccess: (_data, submittedPassword) => onConfirmed(submittedPassword), onError: reportError, onSettled: () => { confirming.current = false } })
+  return <Modal className={`modal--password-confirm${confirm.isError ? ' is-filled' : ''}`} isOpen title={uiText("비밀번호 확인")} closeLabel={uiText("닫기")} confirmLabel={confirm.isPending ? uiText('확인 중…') : `${uiText('확인')}${retrySeconds > 0 ? ` (${retrySeconds}s)` : ''}`} confirmDisabled={!password || confirm.isPending || retrySeconds > 0} onClose={() => { if (!confirm.isPending) void navigate('/mypage') }} onConfirm={() => { if (password && !confirming.current && !retrySeconds) { confirming.current = true; clearError(); confirm.mutate(password) } }}><div className="popup-form"><p>{uiText("회원님의 정보를 안전하게 보호하기 위해 비밀번호를 한번 더 확인합니다.")}</p><TextField autoComplete="current-password" disabled={confirm.isPending} error={uiText(errorMessage)} label={uiText("비밀번호 확인")} maxLength={100} onChange={event => { setPassword(event.target.value); if (!confirm.isPending && !retrySeconds) { confirm.reset(); clearError() } }} type="password" value={password}/></div></Modal>
 }
 function ConfirmedProfilePage({ profile, mutations, withdrawal, currentPassword }: { profile: AccountProfileRead; mutations?: ProfileMutations; withdrawal?: CustomerWithdrawalApi; currentPassword: string }) {
   useUiTranslation()

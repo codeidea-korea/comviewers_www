@@ -2,6 +2,9 @@ import { createRoot } from 'react-dom/client'
 import { useState } from 'react'
 import { MemoryRouter } from 'react-router'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { AuthProvider } from '../../src/app/session/AuthProvider'
+import { ApiClientError } from '../../src/api/httpClient'
+import { ProfilePageContent } from '../../src/routes/mypage/-components/profile/ProfilePageContent'
 import { SessionProvider } from '../../src/app/session/SessionProvider'
 import { ServiceProvider } from '../../src/app/ServiceProvider'
 import { InquiryAction } from '../../src/routes/mypage/-components/inquiries/InquiryAction'
@@ -44,7 +47,22 @@ function ReadProbe() {
   const result = useAccountRead(['coupons', 'qa'], async () => ({ revision: ++window.qa.reads }), { refreshOnReturn: true })
   return <output>{result.data?.revision}</output>
 }
+const profile = { username: 'qauser', socialLoginOnly: false, name: 'Tester', nickname: 'tester', email: 'qa@example.test', phone: null, messengerType: null, messengerId: null, marketingEmailAgreed: false, profileImageAttachmentId: null }
+const profileApi = { profile: async () => profile }
+const profileMutations = {
+  confirmPassword: password => {
+    window.qa.passwordAttempts ??= []
+    window.qa.passwordAttempts.push(password)
+    return new Promise((resolve, reject) => {
+      window.qa.finishPassword = cause => cause
+        ? reject(new ApiClientError(cause.kind ?? 'http', cause.status, { code: cause.code, retryAfter: cause.retryAfter, message: 'private implementation detail' }))
+        : resolve({ confirmed: true })
+    })
+  },
+  changePassword: async input => { window.qa.changedPassword = input; throw new Error('QA synthetic password change; never persisted') },
+}
 function App() {
+  if (params.get('mode') === 'password-confirm') return <AuthProvider><ProfilePageContent api={profileApi} mutations={profileMutations} /></AuthProvider>
   if (params.get('mode') === 'attachment') return <AttachmentList attachments={[{ name: 'QA 원본.png', type: 'image/png', size: '1KB', href: '/__qa_png__' }]} />
   if (params.get('mode') === 'refresh') return <RefreshProbe />
   if (params.get('mode') === 'action') return <InquiryAction fixedTarget initialIds={[1, 3]} initialTargets={items.filter(item => [1, 3].includes(item.pcAssetId))} />

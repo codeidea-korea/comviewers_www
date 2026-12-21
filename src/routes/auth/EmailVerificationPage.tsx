@@ -1,6 +1,6 @@
 import { useAuthTranslation } from '@/routes/auth/authTranslation'
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { useLocation } from 'react-router'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useLocation, useNavigate } from 'react-router'
 import { useAuthentication } from '@/app/session/AuthProvider'
 import { getPublicAccountApi } from '@/api/publicAccount'
 import { ApiClientError } from '@/api/httpClient'
@@ -8,7 +8,8 @@ import { AppShell } from '@/components/layout/AppShellView'
 import { RelativeLink as Link } from '@/components/navigation/RelativeLinkView'
 import { Toast, useToastMessage } from '@/components/ui/ToastControl'
 import { Button } from '@/components/ui/ButtonControl'
-import { deliverEmailVerification, listenForSignupCompletion, listenForSignupProgress, requestSignupRetry, verificationTokenFromLink, type EmailVerificationResult, type SignupRegistrationProgress } from './-components/emailVerificationChannel'
+import { EmailChangeNotice } from '@/components/common/EmailChangeNotice'
+import { deliverEmailChangeCompletion, deliverEmailVerification, listenForSignupCompletion, listenForSignupProgress, requestSignupRetry, verificationTokenFromLink, type EmailVerificationResult, type SignupRegistrationProgress } from './-components/emailVerificationChannel'
 import { SignupRegistrationStatus } from './-components/SignupRegistrationStatus'
 import { useEmailVerificationPolling } from './-components/hooks/useEmailVerificationPolling'
 
@@ -24,9 +25,15 @@ function wait(ms: number) {
 export function EmailVerificationPage() {
   const { authText } = useAuthTranslation()
   const { search } = useLocation()
-  const { restoring } = useAuthentication()
+  const auth = useAuthentication()
+  const { restoring } = auth
+  const navigate = useNavigate()
   // Router's original query survives auth-scope remounts after URL sanitization.
   const [token] = useState(() => new URLSearchParams(search).get('token') ?? '')
+  // This URL hint selects presentation only; the server decides the token's purpose.
+  const [isEmailChangeLink] = useState(() => new URLSearchParams(search).get('purpose') === 'change_email')
+  const [changedEmail, setChangedEmail] = useState<string | null>(null)
+  const automaticAttempted = useRef(false)
   const [urlSanitized, setUrlSanitized] = useState(false)
   const [emailVerified, setEmailVerified] = useState(false)
   const [signupCompleted, setSignupCompleted] = useState(false)
@@ -105,9 +112,9 @@ export function EmailVerificationPage() {
     } finally { retrying.current = false }
   }
 
-  async function confirm() {
+  const confirm = useCallback(async () => {
     // Restoration remounts this page; settle it before consuming the one-use link.
-    if (busy || restoring || confirming.current || verification.current) return
+    if (busy || restoring || confirming.current || verification.current || completed.current) return
     let linkToken: string
     try { linkToken = verificationTokenFromLink(token) }
     catch { setError(invalidLinkMessage); return }
@@ -120,6 +127,13 @@ export function EmailVerificationPage() {
       const value = await api.confirmEmailVerification(linkToken)
       if (!active.current || generation.current !== currentGeneration) return
       if (!value.requestId) throw new Error('인증 결과를 연결할 수 없습니다. 원래 화면에서 인증 메일을 다시 요청해 주세요.')
+      if (value.purpose === 'change_email' && value.email) {
+        completed.current = true
+        setChangedEmail(value.email)
+        setEmailVerified(true)
+        deliverEmailChangeCompletion(value.requestId)
+        return
+      }
       if (!value.verificationProof) {
         setEmailVerified(true)
         setRemoteExpiresAt(value.expiresAt)
@@ -166,7 +180,13 @@ export function EmailVerificationPage() {
         setProgress({ requestId: verification.current.requestId, state: 'retry' })
         return
       }
-      if (cause instanceof ApiClientError && cause.code === 'A027') {
+      if (isEmailChangeLink) {
+        const code = cause instanceof ApiClientError ? cause.code : undefined
+        setError(code === 'U002' ? '이미 사용 중인 이메일입니다. 다른 이메일을 입력해 주세요.'
+          : code && ['A009', 'A027', 'A028'].includes(code) ? '이메일 인증 정보가 유효하지 않거나 만료되었습니다. 내 정보 수정에서 인증 메일을 다시 요청해 주세요.'
+          : code === 'A007' ? '요청이 많습니다. 잠시 후 다시 시도해 주세요.'
+          : '이메일 변경 결과를 확인하지 못했습니다. 잠시 후 다시 확인해 주세요.')
+      } else if (cause instanceof ApiClientError && cause.code === 'A027') {
         setError(expiredLinkMessage)
       } else if (cause instanceof ApiClientError && cause.code === 'A028') {
         setError(invalidLinkMessage)
@@ -180,9 +200,36 @@ export function EmailVerificationPage() {
       confirming.current = false
       if (active.current && generation.current === currentGeneration) setBusy(false)
     }
-  }
+  }, [busy, restoring, token, isEmailChangeLink, setMessage])
+
+  useEffect(() => {
+    if (!isEmailChangeLink || !urlSanitized || restoring || automaticAttempted.current) return
+    // Defer until after effect cleanup so StrictMode never consumes the link twice.
+    const timeout = window.setTimeout(() => {
+      automaticAttempted.current = true
+      void confirm()
+    }, 0)
+    return () => window.clearTimeout(timeout)
+  }, [isEmailChangeLink, urlSanitized, restoring, confirm])
 
   if (!urlSanitized) return null
+
+  if (changedEmail || (isEmailChangeLink && !emailVerified)) return <AppShell>
+    <section className="not-ready-page email-change-page notranslate" translate="no">
+      <div className="auth-panel email-change-page__panel">
+        <div className="email-change-page__brand">ComViewers<span>{authText('이메일 변경')}</span></div>
+        {changedEmail ? <>
+          <EmailChangeNotice email={changedEmail} completed heading="h1" />
+          <Button size="large" onClick={() => { void auth.logout().then(() => navigate('/login', { replace: true })) }}>{authText('로그인')}</Button>
+        </> : <>
+          <h1>{authText(error ? '이메일 변경을 확인해 주세요' : '이메일을 인증하고 있어요')}</h1>
+          {error ? <p role="alert">{authText(error)}</p> : <p role="status">{authText('인증이 완료되면 이메일이 바로 변경됩니다.')}</p>}
+          {error ? <Button disabled={busy || restoring} size="large" onClick={() => { void confirm() }}>{authText(busy ? '인증 중…' : '다시 확인')}</Button> : null}
+        </>}
+        <div className="email-change-page__footer">© ComViewers</div>
+      </div>
+    </section>
+  </AppShell>
 
   return (
     <AppShell>

@@ -22,8 +22,10 @@ test('[source contract] U15/U16 실제 상품 필터는 PDF 문구와 선택 태
   assert.match(fallback, /VPN\/와이어가드/)
   assert.match(fallback, /purpose', label: '게임'/)
   assert.match(fallbackDetail, /id: 'os', label: 'Windows'/)
-  assert.match(fallbackDetail, /label: '일반 사양', min: 30000, max: 70000, percent: 34\.2857142857/)
-  assert.match(fallbackDetail, /label: '고사양', min: 80000, max: 150000, percent: 65/)
+  assert.match(fallbackDetail, /label: '일반 사양', min: 30000, max: 70000/)
+  assert.match(fallbackDetail, /label: '고사양', min: 80000, max: 150000/)
+  assert.match(fallbackDetail, /const selectedMinPercent = selectedMinAmount === undefined \? 0 : percentFromAmount\(selectedMinAmount\)/)
+  assert.match(fallbackDetail, /const selectedMaxPercent = selectedMaxAmount === undefined \? 100 : percentFromAmount\(selectedMaxAmount\)/)
 })
 
 test('[source contract] U17 장바구니 확인 팝업은 저장 완료 후 PDF 구성으로 열린다', async () => {
@@ -40,10 +42,10 @@ test('[source contract] U17 장바구니 확인 팝업은 저장 완료 후 PDF 
   assert.match(list, /<TranslatedText id="cart\.addedPrompt" \/>/)
   assert.match(list, /closeTranslationKey="cart\.continueShopping"/)
   assert.match(list, /confirmTranslationKey="cart\.goToCart"/)
-  assert.match(detail, /title=\{cartAddition\.isError \? '장바구니 담기 실패' : '장바구니 담기 완료'\}/)
+  assert.match(detail, /titleTranslationKey=\{cartAddition\.isError \? 'cart\.addFailureTitle' : 'cart\.addSuccessTitle'\}/)
   assert.match(detail, /상품을 장바구니에 담았습니다\.<br \/>장바구니로 이동하시겠습니까\?/)
-  assert.match(detail, /closeLabel="계속 쇼핑하기"/)
-  assert.match(detail, /confirmLabel="장바구니 이동"/)
+  assert.match(detail, /closeTranslationKey="cart\.continueShopping"/)
+  assert.match(detail, /confirmTranslationKey="cart\.goToCart"/)
   assert.match(addToCart, /isError: mutation\.isError/)
 })
 

@@ -14,7 +14,7 @@ const [ { profileResponseSchema }, { getProfileFieldErrors } ] = await withSourc
   load('/src/routes/mypage/-components/profile/profileEditorModel.ts'),
 ]))
 
-test('[source contract] U49 social-only profile response selects the password-reset notice branch', () => {
+test('[source contract] U49 social-only profile requires linked-provider reauthentication before editing', () => {
   const profile = profileResponseSchema.parse({
     username: 'social_generated_id',
     socialLoginOnly: true,
@@ -34,9 +34,11 @@ test('[source contract] U49 social-only profile response selects the password-re
   const view = readFileSync(`${projectRoot}src/routes/mypage/-components/profile/ProfilePageContent.tsx`, 'utf8')
 
   assert.equal(profile.socialLoginOnly, true)
+  assert.match(view, /allowedProviders=\{linked\.data\}/)
+  assert.match(view, /mutations\.startSocialReauth\(provider\)/)
   assert.match(view, /profile\.socialLoginOnly/)
-  assert.match(view, /소셜 로그인으로 가입한 계정은 현재 비밀번호가 설정되어 있지 않습니다\./)
-  assert.match(view, /navigate\('\/account\/find-password'\)/)
+  assert.match(view, /if \(mutations && profile\.socialLoginOnly\) return <SocialProfileGate/)
+  assert.match(view, /status\.data\?\.confirmed && !status\.isFetching\) return <ConfirmedProfilePage/)
 })
 
 test('[source contract] U55 comment refresh uses the comment resource and does not reopen post detail', async () => {
@@ -69,7 +71,7 @@ test('[source contract] U55 comment refresh uses the comment resource and does n
   assert.equal(comments.length, 1)
   assert.deepEqual(requests, ['https://api.example.test/api/v1/community/posts/77/comments'])
   const service = readFileSync(`${projectRoot}src/domain/storefront/httpStorefrontServices.ts`, 'utf8')
-  assert.match(service, /return \(await api\.comments\(id\)\)\.map\(toComment\)/)
+  assert.match(service, /return \(await api\.comments\(id, signal\)\)\.map\(toComment\)/)
 })
 
 test('U50 profile phone and messenger boundaries match the signup rules', () => {

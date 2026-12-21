@@ -104,9 +104,11 @@ test('[source contract] U46 keeps REST as the query source of truth with bounded
   assert.match(api, /\(error\.status \?\? 0\) >= 500/)
 })
 
-test('[source contract] U46-02 refreshes the exact detail chat after inquiry targets are added', () => {
+test('[source contract] U46-02 refreshes the organization chat cache after inquiry targets are added', () => {
   const addition = readFileSync(`${projectRoot}src/routes/mypage/-components/InquiryTargetAddition.tsx`, 'utf8')
 
-  assert.match(addition, /const chatKey = \['operation-requests', api\.organizationId, 'chat', requestId\] as const/)
-  assert.match(addition, /invalidateQueries\(\{ queryKey: chatKey, exact: true \}\)/)
+  assert.match(addition, /return api\.addTargets\(requestId, attempt\.current\.ids, attempt\.current\.key\)/)
+  assert.match(addition, /await invalidateInquiryQueries\(client, api\.organizationId\)/)
+  const cache = readFileSync(`${projectRoot}src/lib/inquiryQueryCache.ts`, 'utf8')
+  assert.match(cache, /invalidateQueries\(\{ queryKey: \['operation-requests', organizationId\] \}\)/)
 })

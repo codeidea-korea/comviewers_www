@@ -12,7 +12,7 @@ function source(relativePath) {
 test('[source contract] U52 login popup keeps only the PDF login notice and return path', () => {
   const view = source('src/routes/community/CommunityPostListPageView.tsx')
 
-  assert.match(view, /title="로그인이 필요합니다\."/)
+  assert.match(view, /title=\{uiText\("로그인이 필요합니다\."\)\}/)
   assert.match(view, /게시글을 작성하려면 로그인해 주세요\./)
   assert.match(view, /returnTo=\$\{encodeURIComponent\(writePath\)\}/)
   assert.doesNotMatch(view, /로그인 후 글쓰기를 계속할 수 있습니다\./)
@@ -40,13 +40,17 @@ test('[source contract] U57 detail renders persisted body without an inferred em
 test('[source contract] U47 and U54-U57 preserve PDF-visible metadata and the publishing list structure', () => {
   const manager = source('src/routes/mypage/ManagerPagesView.tsx')
   const managerCatalog = source('src/routes/mypage/-components/ManagerCatalog.tsx')
+  const managerSettings = source('src/routes/mypage/-components/modals/ManagerSettingsDialog.tsx')
+  const managerToolbar = source('src/routes/mypage/-components/ManagerFilterToolbar.tsx')
   const postDetail = source('src/routes/community/CommunityPostDetailPageView.tsx')
   const support = source('src/routes/support/SupportPagesView.tsx')
 
-  assert.match(manager, /\{item\.name\} \(\{item\.assignedRcpcIds\.length\}\)/)
-  assert.match(managerCatalog, /\{manager\.name\}<em>\{manager\.assignedRcpcIds\.length\}<\/em>/)
-  assert.match(postDetail, /작성자 \{post\.author\}/)
-  assert.match(postDetail, /작성일시 \{post\.dateTime \?\? post\.date\}/)
+  assert.match(manager, /<ManagerSettingsDialog managers=\{managers\}/)
+  assert.match(managerSettings, /\{manager\.name\} \(\{\(manager\.assignedRcpcCount \?\? manager\.assignedRcpcIds\.length\)\}\)/)
+  assert.match(managerCatalog, /<ManagerFilterToolbar managers=\{managers\}/)
+  assert.match(managerToolbar, /\{manager\.name\}<\/b><span>\{\(manager\.assignedRcpcCount \?\? manager\.assignedRcpcIds\.length\)\}/)
+  assert.match(postDetail, /<strong>\{post\.author\}<\/strong>/)
+  assert.match(postDetail, /<time>\{post\.dateTime \?\? post\.date\}<\/time>/)
   assert.match(support, /className="support-list"/)
   assert.match(support, /<time>\{article\.date\}<\/time>/)
   assert.match(support, /작성일시 \{article\.dateTime \?\? article\.date\}/)
