@@ -5,6 +5,8 @@ import path from 'node:path'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { createServer } from 'vite'
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
 
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 
@@ -48,10 +50,12 @@ function runBrowserAssertions(baseUrl) {
 test('[browser] 실제 API 연장 팝업은 견적 로딩과 실패 상태를 노출하고 로딩 중 조작을 잠근다', { timeout: 90_000 }, async () => {
   const previousApiBaseUrl = process.env.VITE_API_BASE_URL
   process.env.VITE_API_BASE_URL = '/backend'
+  const cacheDir = await mkdtemp(path.join(tmpdir(), 'comviewers-extension-state-'))
   const server = await createServer({
+    cacheDir,
     root: projectRoot,
     logLevel: 'error',
-    optimizeDeps: { entries: [] },
+    optimizeDeps: { noDiscovery: true, include: ['react', 'react/jsx-runtime', 'react/jsx-dev-runtime', 'react-dom', 'react-dom/client', 'react-router', '@tanstack/react-query', 'zod'] },
     server: { host: '127.0.0.1', port: 0, strictPort: false, hmr: false },
   })
   try {
@@ -61,6 +65,8 @@ test('[browser] 실제 API 연장 팝업은 견적 로딩과 실패 상태를 �
     await runBrowserAssertions(`http://127.0.0.1:${address.port}`)
   } finally {
     await server.close()
+    assert(path.dirname(cacheDir) === path.resolve(tmpdir()) && path.basename(cacheDir).startsWith('comviewers-extension-state-'))
+    await rm(cacheDir, { recursive: true, force: true })
     if (previousApiBaseUrl === undefined) delete process.env.VITE_API_BASE_URL
     else process.env.VITE_API_BASE_URL = previousApiBaseUrl
   }

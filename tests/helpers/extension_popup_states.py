@@ -106,6 +106,7 @@ def common_response(route: Route):
 
 
 def login_and_open_extension(page):
+    page.on("pageerror", lambda error: print("PAGE_ERROR", str(error), flush=True))
     page.goto(f"{BASE_URL}/login?returnTo=%2Fmypage%2Frcpc", wait_until="domcontentloaded")
     page.get_by_label("아이디", exact=True).fill("qa_extension_owner")
     page.get_by_label("비밀번호", exact=True).fill("Password1!")

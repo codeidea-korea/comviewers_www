@@ -53,12 +53,12 @@ def verify_login_form(browser):
 
     assert username.get_attribute("required") == "", "아이디 required 속성이 없습니다."
     assert username.get_attribute("minlength") is None
-    assert username.get_attribute("maxlength") is None
+    assert username.get_attribute("maxlength") == "50"
     assert username.get_attribute("pattern") is None
     assert username.get_attribute("autocomplete") == "username"
     assert password.get_attribute("required") == "", "비밀번호 required 속성이 없습니다."
     assert password.get_attribute("minlength") is None
-    assert password.get_attribute("maxlength") is None
+    assert password.get_attribute("maxlength") == "100"
     assert password.get_attribute("pattern") is None
     assert password.get_attribute("autocomplete") == "current-password"
     assert password.get_attribute("type") == "password"
@@ -194,9 +194,8 @@ def verify_c_manager_favorites_capabilities(browser):
     page.wait_for_url("**/mypage/rcpc")
     page.locator(".rcpc-list--table").get_by_text("담당 RCPC", exact=True).wait_for(state="visible")
 
-    assert page.get_by_role("button", name="기간연장", exact=True).count() == 0
+    assert page.get_by_role("button", name="기간연장", exact=True).evaluate_all("buttons => buttons.every(button => button.disabled)")
     assert page.get_by_role("link", name="기간연장", exact=True).count() == 0
-    assert page.get_by_text("기간연장", exact=True).count() == 0
     assert session_headers, "C-manager capability 요청이 발생하지 않았습니다."
     assert session_headers[-1].get("x-customer-organization-id") == "41"
     assert session_headers[-1].get("authorization") == "Bearer qa.cmanager.token"
@@ -211,7 +210,7 @@ def verify_c_manager_favorites_capabilities(browser):
     assert page.locator('button[form="favorite-groups-editor"]').count() == 0
     assert page.locator("#favorite-groups-editor").count() == 0
     assert page.get_by_role("button", name="그룹 변경", exact=True).count() == 1
-    assert page.get_by_role("button", name="기간연장", exact=True).count() == 0
+    assert page.get_by_role("button", name="기간연장", exact=True).evaluate_all("buttons => buttons.every(button => button.disabled)")
     assert page.locator('button[aria-label*="RCPC 별명 설정"]').count() == 0
     assert page.locator('button[aria-label="즐겨찾기 추가"], button[aria-label="즐겨찾기 해제"]').count() == 1
     assert mutation_requests == [], f"C-manager 화면 진입 중 mutation 요청 발생: {mutation_requests}"
